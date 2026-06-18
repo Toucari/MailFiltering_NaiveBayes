@@ -1,0 +1,40 @@
+# 伪代码：数据打乱与划分
+函数 data_shuffling(data_dict, test_size=5000, max_used_samples=120000):
+    初始化 train_data 和 test_data 为空列表
+    获取数据字典的类别数量 num_classes
+    计算每个类别的最大可用样本数 max_per_class = max_used_samples // num_classes
+    计算每个类别的测试样本数 test_per_class = test_size // num_classes
+    
+    遍历 data_dict 中的每个类别 (label, samples):
+        打乱当前类别的样本顺序
+        截取当前类别前 max_per_class 个样本
+        确定实际测试样本数 actual_test = min(test_per_class, 已截取样本数)
+        将前 actual_test 个样本加入 test_data
+        将剩余样本加入 train_data
+    
+    最后打乱 train_data 和 test_data 的整体顺序
+    返回 (train_data, test_data)
+
+
+
+
+# 伪代码：邮件内容预处理流程
+函数 process_email(raw_mail):
+    # 文本标准化处理
+    清除邮件头保留正文部分
+    全部文本转为小写
+    移除HTML标签和特殊字符
+    将URL替换为<URL>占位符
+    将数字替换为<NUM>占位符
+    
+    # 分词与清洗
+    按空格分词生成词列表
+    移除长度<3的短词
+    过滤停用词(如the,a,an等)
+    去除标点符号和特殊字符
+    
+    # 词形规范化
+    执行词干提取(如running→run)
+    执行词形还原(如better→good)
+    
+    返回处理后的词列表/特征向量

@@ -1,0 +1,62 @@
+// System Structure
+digraph {
+	graph [nodesep=0.6 rankdir=TB]
+	node [fillcolor="#E3F2FD" fontname=SimSun style=filled]
+	root [label="MailFiltering_NaiveBayes
+(项目根目录)" shape=folder]
+	dataset [label="DataSet
+(原始数据集)" shape=folder]
+	processed [label="Data
+(处理数据)" shape=folder]
+	model [label="Model
+(模型文件)" shape=folder]
+	docs [label="docs
+(文档图表)" shape=folder]
+	code [label="mail_identification.py
+(主程序代码)" shape=note]
+	subgraph cluster_dataset {
+		label="TREC06数据集结构"
+		trec06c [label="trec06c
+(垃圾邮件集)" shape=folder]
+		trec06p [label="trec06p
+(正常邮件集)" shape=folder]
+		full_index [label="full/index
+(索引文件)" shape=note]
+		data_dir [label="data
+(邮件存储目录)" shape=folder]
+		sample_path [label="data/001/001
+(示例邮件路径)" shape=note]
+	}
+	train_data [label="train.xlsx
+(清洗后数据)" shape=note]
+	model_file [label="bayes.pkl
+(训练模型)" shape=note]
+	diagram [label="*.dot
+(流程图文件)" shape=note]
+	root -> dataset
+	root -> processed
+	root -> model
+	root -> docs
+	root -> code
+	dataset -> trec06c
+	dataset -> trec06p
+	trec06c -> full_index
+	trec06c -> data_dir
+	data_dir -> sample_path
+	processed -> train_data
+	model -> model_file
+	docs -> diagram
+	processed -> train_data [style=dashed]
+	model -> model_file [style=dashed]
+	docs -> diagram [style=dashed]
+	{
+		rank=same
+		trec06c
+		trec06p
+	}
+	{
+		rank=same
+		full_index
+		data_dir
+	}
+}

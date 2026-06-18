@@ -1,0 +1,39 @@
+digraph mongodb_structure {
+    rankdir=LR;
+    node [shape=box, style=rounded, fillcolor="#E3F2FD", style="filled"];
+
+    // 用户集合
+    users [label=<<table border='0' cellborder='1' cellspacing='0'>
+        <tr><td colspan='2' bgcolor='#90CAF9'><b>users</b></td></tr>
+        <tr><td>_id</td><td>ObjectId</td></tr>
+        <tr><td>email</td><td>String</td></tr>
+        <tr><td>password</td><td>String (哈希)</td></tr>
+        <tr><td>created_at</td><td>DateTime</td></tr>
+    </table>>];
+
+    // 邮件集合
+    mails [label=<<table border='0' cellborder='1' cellspacing='0'>
+        <tr><td colspan='2' bgcolor='#90CAF9'><b>mails</b></td></tr>
+        <tr><td>_id</td><td>ObjectId</td></tr>
+        <tr><td>user</td><td>String (邮箱)</td></tr>
+        <tr><td>subject</td><td>String</td></tr>
+        <tr><td>from</td><td>String</td></tr>
+        <tr><td>to</td><td>String</td></tr>
+        <tr><td>date</td><td>DateTime</td></tr>
+        <tr><td>body</td><td>String</td></tr>
+        <tr><td>summary</td><td>String</td></tr>
+        <tr><td>is_spam</td><td>Boolean</td></tr>
+        <tr><td>message_id</td><td>String</td></tr>
+        <tr><td>raw</td><td>String</td></tr>
+        <tr><td>attachments</td><td>Array</td></tr>
+    </table>>];
+
+
+    // 关系定义
+    users -> mails [label="1:n", color="#1976D2"];
+
+
+    // 标注
+    label = "MongoDB 数据库结构";
+    fontsize = 20;
+}

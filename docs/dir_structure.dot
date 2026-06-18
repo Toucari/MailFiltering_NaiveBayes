@@ -1,0 +1,36 @@
+digraph trec06_dir {
+    rankdir=TB
+    node [shape=folder, style=filled, fillcolor="#E3F2FD"]
+    
+    // 根目录结构
+    root [label="MailFiltering_NaiveBayes(项目根目录)", shape=folder]
+    data [label="DataSet(原始数据集)", shape=folder]
+    model [label="Model(模型目录)", shape=folder]
+    docs [label="docs(文档目录)", shape=folder]
+    code [label="mail_identification.py(主程序)", shape=note]
+    
+    // TREC06数据集结构
+    trec06c [label="trec06c\n(垃圾邮件数据集)", shape=folder]
+    trec06p [label="trec06p\n(正常邮件数据集)", shape=folder]
+    full_index [label="full/index\n(邮件索引文件)", shape=note]
+    data_dir [label="data\n(邮件内容目录)", shape=folder]
+    data_samples [label="000/000\n001/001\n...\n999/999\n(三级嵌套结构)", shape=note]
+    
+    // 生成文件
+    train_xlsx [label="Data/train.xlsx\n(清洗后训练数据)", shape=note]
+    model_pkl [label="Model/bayes.pkl\n(训练好的模型)", shape=note]
+    
+    // 连接关系保持不变
+    root -> {data model docs code}
+    data -> {trec06c trec06p}
+    trec06c -> {full_index data_dir}
+    data_dir -> data_samples
+    data -> train_xlsx [style=dashed]
+    model -> model_pkl [style=dashed]
+    
+    // 样式设置
+    edge [style=invis]
+    {rank=same; trec06c trec06p}
+    {rank=same; full_index data_dir}
+    {rank=same; train_xlsx model_pkl}
+}

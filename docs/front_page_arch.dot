@@ -1,0 +1,56 @@
+digraph MailSystemFrontend {
+    rankdir=TB;
+    node [fontname="Arial", fontsize=20];
+    edge [fontname="Arial", fontsize=20];
+    
+    // 登录页面
+    login [label="登录页面\n(login.html)", shape=ellipse, style=filled, fillcolor="#f9f9f9", color="#333333"];
+    
+    // 主框架
+    subgraph cluster_main {
+        label="主框架";
+        style=filled;
+        fillcolor="#e6f3ff";
+        color="#333333";
+                    fontsize=20
+        // 侧边栏
+        subgraph cluster_sidebar {
+            label="侧边栏\n(sidebar.html)";
+            style=filled;
+            fillcolor="#d9e6f2";
+            color="#333333";
+                        fontsize=20
+            nav_menu [label="导航菜单", shape=box, style=filled, fillcolor="#cce0ff"];
+            log_panel [label="系统日志面板\n(_log_panel.html)", shape=box, style=filled, fillcolor="#ffd9b3"];
+        }
+        
+        // 主内容区
+        subgraph cluster_content {
+            label="主内容区";
+            style=filled;
+            fillcolor="#e6ffe6";
+            color="#333333";
+            fontsize=20
+            dashboard [label="控制面板\n(dashboard.html)", shape=box, style=filled, fillcolor="#b3ffb3"];
+            email_list [label="邮件列表\n(email_list.html)", shape=box, style=filled, fillcolor="#b3ffb3"];
+            email_detail [label="邮件详情\n(email_detail.html)", shape=box, style=filled, fillcolor="#b3ffb3"];
+            compose [label="撰写邮件\n(compose_email.html)", shape=box, style=filled, fillcolor="#b3ffb3"];
+            drafts [label="草稿箱\n(drafts.html)", shape=box, style=filled, fillcolor="#b3ffb3"];
+        }
+    }
+    
+    // 导航关系
+    nav_menu -> dashboard [label="控制面板"];
+    nav_menu -> email_list [label="邮件管理"];
+    nav_menu -> compose [label="撰写邮件"];
+    nav_menu -> drafts [label="草稿箱"];
+    
+    // 页面间跳转
+    login -> nav_menu [label="成功登录"];
+    email_list -> email_detail [label="点击邮件"];
+    compose -> drafts [label="保存草稿      "];
+    drafts -> compose [label="编辑草稿   "];
+    
+    // 包含关系
+    nav_menu -> log_panel [style=dotted, label="包含"];
+}

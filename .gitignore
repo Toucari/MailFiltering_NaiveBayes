@@ -1,0 +1,53 @@
+# === Python ===
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+venv/
+
+# === 日志 ===
+*.log
+log/
+
+# === 敏感配置 ===
+.env
+.flaskenv
+cookies.txt
+
+# === Flask 运行时 ===
+flask_session/
+
+# === 上传 & 附件 ===
+uploads/
+temp_attachments/
+instance/
+
+# === 训练生成的模型 & 数据 ===
+Model/
+Data/
+
+# === 测试报告 & 压测结果 ===
+test_reports/
+jmeter_test/*.jtl
+jmeter_test/*.log
+jmeter_test/*.jmx
+
+# === IDE ===
+.vscode/
+.idea/
+MailFiltering_NavieBayes.code-workspace
+
+# === 系统文件 ===
+Thumbs.db
+.DS_Store
+
+# === 数据集（太大，从提供的链接下载） ===
+DataSet/
+
+# === drawio 备份文件 ===
+drawio/*.bkp
+drawio/*.drawio
+
+# === docs 里的 docx 文档 ===
+docs/*.docx
+

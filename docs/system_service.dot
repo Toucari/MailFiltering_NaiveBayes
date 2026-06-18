@@ -1,0 +1,51 @@
+digraph system_architecture {
+    rankdir=TB
+    node [fontname="Microsoft YaHei"]
+    edge [fontsize=12]
+
+    // 核心模块
+    subgraph cluster_flask {
+        label="Flask Web服务";
+        style=filled;
+        fillcolor="#FFF3E0";
+        
+        flask_app [label="app.py", shape=note];
+        routes [label="路由处理器\n/api/train\n/api/classify\n/api/fetch_emails", shape=component];
+        session_mgr [label="会话管理\n用户认证", shape=cylinder];
+    }
+
+    subgraph cluster_mail {
+        label="邮件处理模块";
+        style=filled;
+        fillcolor="#E8F5E9";
+
+        mail_client [label="IMAP客户端\n(邮件获取线程)", shape=cylinder];
+        async_queue [label="异步消息队列\n(Redis)", shape=cylinder];
+        feature_pipeline [label="特征处理流水线\n1. 分词处理\n2. 向量化\n3. 特征选择", shape=box3d];
+    }
+
+    subgraph cluster_ml {
+        label="机器学习模块";
+        style=filled;
+        fillcolor="#E3F2FD";
+
+        model_loader [label="模型加载器\n(count_vectorizer.pkl\nfeature_selector.pkl\nbayes.pkl)", shape=folder];
+        voting_classifier [label="投票分类器\n(集成预测)", shape=component];
+    }
+
+    // 数据存储
+    mongodb [label="MongoDB\n- 邮件存储\n- 用户数据", shape=cylinder];
+
+    // 交互关系
+    flask_app -> routes [label="HTTP请求路由"];
+    routes -> mail_client [label="触发邮件获取", style=dashed];
+    mail_client -> async_queue [label="推送新邮件"];
+    async_queue -> feature_pipeline [label="消费邮件内容"];
+    feature_pipeline -> model_loader [label="特征输入"];
+    model_loader -> voting_classifier [label="加载基模型"];
+    voting_classifier -> routes [label="返回预测结果"];
+    routes -> mongodb [label="存储分类结果"];
+
+    // 核心接口说明
+    note [shape=note, label="服务接口说明：\n1. /api/train：启动模型训练流程\n   - 调用特征提取\n   - 触发模型重训练\n2. /api/classify：实时分类接口\n   - 同步调用特征流水线\n   - 返回投票分类结果\n3. 异步邮件获取机制：\n   - 独立线程定时拉取\n   - 通过消息队列通知主程序", pos="0,200!"];
+}

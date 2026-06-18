@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>邮件分类系统 - 控制面板</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .stat-card {
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            color: white;
+            transition: transform 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card.total {
+            background: linear-gradient(45deg, #6c757d, #5a6268);
+        }
+
+        .stat-card.spam {
+            background: linear-gradient(45deg, #dc3545, #c82333);
+        }
+
+        .stat-card.ham {
+            background: linear-gradient(45deg, #28a745, #218838);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-bottom: 30px;
+        }
+
+        .email-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .email-item {
+            border-left: 4px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .email-item.spam {
+            border-left-color: #dc3545;
+            background-color: rgba(220, 53, 69, 0.1);
+        }
+
+        .email-item.ham {
+            border-left-color: #28a745;
+            background-color: rgba(40, 167, 69, 0.1);
+        }
+
+        .email-item:hover {
+            background-color: #f8f9fa;
+        }
+
+        .main-content {
+            position: relative;
+            top: 0;
+            right: 0;
+            height: 100vh;
+            /* 等同于col-md-2 */
+            overflow-y: auto;
+            /* 与bg-dark保持一致 */
+            z-index: 1000;
+            /* 确保显示在其他内容之上 */
+            display: flex;
+            float: right;
+            flex-direction: column;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            {% include 'sidebar.html' %}
+
+            <!-- 主内容区 -->
+            <div class="col-md-10 p-4 main-content">
+                <h2><i class="bi bi-speedometer2 me-2"></i>控制面板</h2>
+                <hr>
+
+                <!-- 邮件统计 -->
+                <div class="row mb-4">
+                    <div class="col-md-4">
+                        <div class="stat-card ham">
+                            <h5><i class="bi bi-check-circle me-2"></i>正常邮件</h5>
+                            <h2>{{ stats.ham }}</h2>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="stat-card spam">
+                            <h5><i class="bi bi-exclamation-triangle me-2"></i>垃圾邮件</h5>
+                            <h2>{{ stats.spam }}</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card total">
+                            <h5><i class="bi bi-envelope me-2"></i>总邮件数</h5>
+                            <h2>{{ stats.total }}</h2>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0"><i class="bi bi-gear me-2"></i>训练参数配置</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-7">
+
+                                <form id="trainForm">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label class="form-label">特征提取方法</label>
+                                                <select class="form-select" name="method">
+                                                    <option value="tfidf" selected>TF-IDF</option>
+                                                    <option value="bow">词袋模型</option>
+                                                </select>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">N-gram范围</label>
+                                                <div class="input-group">
+                                                    <input type="number" class="form-control" name="ngram_min"
+                                                        value="{{ params.ngram_range[0] }}" min="1" max="5">
+                                                    <span class="input-group-text">到</span>
+                                                    <input type="number" class="form-control" name="ngram_max"
+                                                        value="{{ params.ngram_range[1] }}" min="1" max="5">
+                                                </div>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">最大使用样本数量</label>
+                                                <input type="number" label="为空默认120000" class="form-control"
+                                                    name="max_used_samples" value="{{ params.max_used_samples }}"
+                                                    min="5000" max="120000">
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">测试集大小（推荐1/20最大样本数）</label>
+                                                <input type="number" label="为空默认5000" class="form-control"
+                                                    name="test_size" value="{{ params.test_size }}" min="100"
+                                                    max="5000">
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">最大特征数</label>
+                                                <input type="number" class="form-control" name="max_features"
+                                                    value="{{ params.max_features }}" min="1000" max="20000">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label class="form-label">平滑参数(alpha)</label>
+                                                <input type="number" step="0.01" class="form-control" name="alpha"
+                                                    value="{{ params.alpha }}" min="0.01" max="1.0">
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">特征选择数(feature_k)</label>
+                                                <input type="number" class="form-control" name="feature_k"
+                                                    value="{{ params.feature_k }}" min="500" max="20000" required>
+                                            </div>
+
+                                            <div class="mb-3 form-check form-switch">
+                                                <input type="checkbox" class="form-check-input" name="initexcel"
+                                                    id="initexcel" {% if params.initexcel %}checked{% endif %}>
+                                                <label class="form-check-label" for="initexcel">重新初始化数据</label>
+                                            </div>
+                                            <div class="mb-3 form-check form-switch">
+                                                <input type="checkbox" class="form-check-input" name="reextract"
+                                                    id="reextract" {% if params.reextract %}checked{% endif %}>
+                                                <label class="form-check-label" for="reextract">强制特征重提取</label>
+                                            </div>
+
+
+
+                                            <div class="mb-3">
+                                                <label class="form-label">分类器类型</label>
+                                                <select class="form-select" name="classifier_type" id="classifierType">
+                                                    <option value="nb" selected>朴素贝叶斯</option>
+                                                    <option value="voting">投票分类器</option>
+                                                    <option value="fast_nb">快速贝叶斯</option>
+                                                </select>
+                                            </div>
+                                            <div id="votingConfig" style="display: none;">
+                                                <div class="mb-3">
+                                                    <label class="form-label">基分类器配置</label>
+                                                    <div id="estimatorsContainer">
+                                                        <div class="estimator-item mb-2">
+                                                            <div class="input-group">
+                                                                <select class="form-select" name="estimator_type[]">
+                                                                    <option value="nb">标准贝叶斯</option>
+                                                                    <option value="fast_nb">快速贝叶斯</option>
+                                                                </select>
+                                                                <input type="number" step="0.1" class="form-control"
+                                                                    name="estimator_alpha[]" placeholder="alpha"
+                                                                    value="1.0">
+                                                                <button class="btn btn-outline-danger" type="button"
+                                                                    onclick="removeEstimator(this)">×</button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <button type="button" class="btn btn-secondary btn-sm"
+                                                        onclick="addEstimator()">添加分类器</button>
+                                                </div>
+                                            </div>
+                                            <button type="submit" class="btn btn-sm btn-primary w-100">
+                                                <i class="bi bi-arrow-repeat me-1"></i>开始训练
+                                            </button>
+
+
+                                        </div>
+                                    </div>
+                                </form>
+
+                            </div>
+                            <div class="col-md-5">
+                                
+                                <div class="card">
+                                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                                        <h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>模型评估图表（APRF值）</h5>
+                                        <button id="manualEvaluateBtn" class="btn btn-sm btn-primary">
+                                            <i class="bi bi-arrow-repeat me-1"></i>手动刷新
+                                        </button>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="chart-container">
+                                            <canvas id="performanceChart"></canvas>
+                                        </div>
+                                        <div id="trainResult" class="alert" style="display: none;">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="result-message"></span>
+                                                <button type="button" class="btn-close"
+                                                    onclick="this.parentElement.style.display='none'"></button>
+                                            </div>
+                                            <div class="progress mt-2" style="height: 3px;">
+                                                <div class="progress-bar" role="progressbar" style="width: 0%">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                    </div>
+                </div>
+
+
+                <!-- 训练结果 -->
+
+
+
+
+
+                <!-- 邮件列表 -->
+                <div class="card mt-4">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>最近正常邮件</h5>
+                        <div>
+                            <span id="last-update" class="text-muted me-2">
+                                最后更新: {{ now.strftime('%Y-%m-%d %H:%M') }}
+                            </span>
+                            <button id="refresh-btn" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-arrow-clockwise"></i> 刷新
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="email-list">
+                            <div id="loading-indicator" class="text-center py-3" style="display: none;">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">加载中...</span>
+                                </div>
+                            </div>
+                            <div id="email-list-container">
+                                <table class="table table-hover mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+
+                                            <th width="30%">主题</th>
+                                            <th width="20%">发件人</th>
+                                            <th width="20%">日期</th>
+                                            <th width="15%">状态</th>
+                                            <th width="15%">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for email in recent_emails %}
+                                        <tr class="email-item {{ 'spam' if email.is_spam else 'ham' }}">
+                                            <td>
+                                                {{ email.subject }}
+                                                {% if email.attachments and email.attachments|length > 0 %}
+                                                <i class="bi bi-paperclip ms-2 text-muted"></i>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ email.from }}</td>
+                                            <td>{{ email.date.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                            <td>
+                                                <span class="badge bg-{{ 'danger' if email.is_spam else 'success' }}">
+                                                    {{ '垃圾邮件' if email.is_spam else '正常邮件' }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <a href="{{ url_for('email_detail', email_id=email._id) }}"
+                                                    class="btn btn-sm btn-outline-primary">
+                                                    查看
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('classifierType').addEventListener('change', function () {
+            document.getElementById('votingConfig').style.display =
+                this.value === 'voting' ? 'block' : 'none';
+        });
+        // 动态管理基分类器
+        let estimatorCounter = 1;
+
+        function addEstimator() {
+            const newItem = document.createElement('div');
+            newItem.className = 'estimator-item mb-2';
+            newItem.innerHTML = `
+        <div class="input-group">
+            <select class="form-select" name="estimator_type[]">
+                <option value="nb">标准贝叶斯</option>
+                <option value="fast_nb">快速贝叶斯</option>
+            </select>
+            <input type="number" step="0.1" class="form-control" 
+                   name="estimator_alpha[]" placeholder="alpha" value="1.0">
+            <button class="btn btn-outline-danger" type="button" 
+                    onclick="removeEstimator(this)">×</button>
+        </div>
+    `;
+            document.getElementById('estimatorsContainer').appendChild(newItem);
+            estimatorCounter++;
+        }
+        function removeEstimator(btn) {
+            const container = document.getElementById('estimatorsContainer');
+            if (container.children.length > 1) {
+                btn.closest('.estimator-item').remove();
+            } else {
+                alert('至少需要保留一个基分类器！');
+            }
+        }
+        // 初始化性能图表
+        let performanceChart = null;
+
+        // 获取并显示性能指标
+        function initPerformanceChart() {
+            fetch('/api/performance')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('performanceChart').getContext('2d');
+                    // 如果图表已存在，先销毁
+                    if (performanceChart) {
+                        performanceChart.destroy();
+                    }
+                    performanceChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['准确率', '精确率', '召回率', 'F1值'],
+                            datasets: [{
+                                label: '模型性能指标',
+                                data: [
+                                    data.accuracy || 0,
+                                    data.precision || 0,
+                                    data.recall || 0,
+                                    data.f1 || 0
+                                ],
+                                backgroundColor: [
+                                    'rgba(54, 162, 235, 0.7)',
+                                    'rgba(255, 99, 132, 0.7)',
+                                    'rgba(75, 192, 192, 0.7)',
+                                    'rgba(153, 102, 255, 0.7)'
+                                ],
+                                borderColor: [
+                                    'rgba(54, 162, 235, 1)',
+                                    'rgba(255, 99, 132, 1)',
+                                    'rgba(75, 192, 192, 1)',
+                                    'rgba(153, 102, 255, 1)'
+                                ],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    max: 1,
+                                    ticks: {
+                                        callback: function (value) {
+                                            return (value * 100).toFixed(0) + '%';
+                                        }
+                                    }
+                                }
+                            },
+                            plugins: {
+                                tooltip: {
+                                    callbacks: {
+                                        label: function (context) {
+                                            return `${context.dataset.label}: ${(context.raw * 100).toFixed(2)}%`;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(error => {
+                    console.error('初始化性能图表失败:', error);
+                    // 创建一个空图表
+                    const ctx = document.getElementById('performanceChart').getContext('2d');
+                    performanceChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['准确率', '精确率', '召回率', 'F1值'],
+                            datasets: [{
+                                label: '模型性能指标',
+                                data: [0, 0, 0, 0],
+                                backgroundColor: [
+                                    'rgba(54, 162, 235, 0.7)',
+                                    'rgba(255, 99, 132, 0.7)',
+                                    'rgba(75, 192, 192, 0.7)',
+                                    'rgba(153, 102, 255, 0.7)'
+                                ],
+                                borderColor: [
+                                    'rgba(54, 162, 235, 1)',
+                                    'rgba(255, 99, 132, 1)',
+                                    'rgba(75, 192, 192, 1)',
+                                    'rgba(153, 102, 255, 1)'
+                                ],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    max: 1,
+                                    ticks: {
+                                        callback: function (value) {
+                                            return (value * 100).toFixed(0) + '%';
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                });
+        }
+
+        // 手动评估
+        document.getElementById('manualEvaluateBtn').addEventListener('click', initPerformanceChart);
+
+        // 页面加载完成后初始化图表
+        //document.addEventListener('DOMContentLoaded', initPerformanceChart);
+
+        // 训练表单提交
+        document.getElementById('trainForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            const formData = {
+                method: this.method.value,
+                classifier_type: this.classifierType.value,
+                initexcel: this.initexcel.checked,
+                ngram_range: [parseInt(this.ngram_min.value), parseInt(this.ngram_max.value)],
+                max_features: parseInt(this.max_features.value),
+                alpha: parseFloat(this.alpha.value),
+                feature_k: parseInt(this.feature_k.value),
+                reextract: this.reextract.checked,
+                max_used_samples: parseInt(this.max_used_samples.value),
+                test_size: parseInt(this.test_size.value),
+            };
+
+            // 仅当选择投票分类器时收集基分类器配置
+            if (formData.classifier_type === 'voting') {
+                const estimatorTypes = document.querySelectorAll('select[name="estimator_type[]"]');
+                const estimatorAlphas = document.querySelectorAll('input[name="estimator_alpha[]"]');
+
+                formData.estimators = [];
+                for (let i = 0; i < estimatorTypes.length; i++) {
+                    formData.estimators.push({
+                        type: estimatorTypes[i].value,
+                        alpha: parseFloat(estimatorAlphas[i].value) || 1.0 // 处理无效输入
+                    });
+                }
+            }
+
+            // 重新去掉提示
+            document.getElementById('trainResult').style.display = 'none';
+
+
+            // 发送训练请求
+            fetch('/api/train', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(formData)
+            })
+                .then(response => response.json())
+                .then(data => {
+                    clearInterval(progressInterval);
+                    progressBar.style.width = '100%';
+
+                    if (data.error) {
+                        document.getElementById('trainResult').className = 'alert alert-danger';
+                        document.getElementById('trainResult').innerHTML = `
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        训练失败: ${data.error}
+                    `;
+                    } else {
+                        document.getElementById('trainResult').className = 'alert alert-success';
+                        document.getElementById('trainResult').innerHTML = `
+                        <i class="bi bi-check-circle-fill me-2"></i>
+                        训练完成! 性能指标已更新
+                    `;
+
+                        // 使用后端返回的实际性能数据更新图表
+                        if (data.performance) {
+                            // 更新图表数据
+                            performanceChart.data.datasets[0].data = [
+                                data.performance.accuracy,
+                                data.performance.precision,
+                                data.performance.recall,
+                                data.performance.f1
+                            ];
+
+                            // 强制更新图表显示
+                            performanceChart.update();
+                        }
+                        document.getElementById('trainResult').style.display = 'block';
+                        // 定期获取最新的性能指标
+                        function updatePerformance() {
+                            fetch('/api/performance')
+                                .then(response => response.json())
+                                .then(perfData => {
+                                    if (perfData && !perfData.error) {
+                                        performanceChart.data.datasets[0].data = [
+                                            perfData.accuracy,
+                                            perfData.precision,
+                                            perfData.recall,
+                                            perfData.f1
+                                        ];
+                                        performanceChart.update();
+                                    }
+                                })
+                                .catch(error => console.error('获取性能指标失败:', error));
+                        }
+                        updatePerformance();
+
+                    }
+
+                    document.getElementById('trainResult').style.display = 'block';
+                })
+                .catch(error => {
+                    clearInterval(progressInterval);
+                    document.getElementById('trainResult').className = 'alert alert-danger';
+                    document.getElementById('trainResult').innerHTML = `
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    请求失败: ${error}
+                `;
+                    document.getElementById('trainResult').style.display = 'block';
+                });
+        });
+
+        // 加载最近邮件数据
+        function loadRecentEmails() {
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const emailListContainer = document.getElementById('email-list-container');
+
+            loadingIndicator.style.display = 'block';
+
+            fetch('/api/recent_emails')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.emails) {
+                        // 更新最后更新时间
+                        document.getElementById('last-update').textContent =
+                            '最后更新: ' + new Date().toLocaleString();
+
+                        // 更新邮件列表
+                        const tbody = emailListContainer.querySelector('tbody');
+                        tbody.innerHTML = data.emails.map(email => {
+                            // 处理可能缺少的字段
+                            const subject = email.subject || '无主题';
+                            const from = email.from || '未知发件人';
+                            const date = email.date ? new Date(email.date).toLocaleString() : '未知时间';
+                            const isSpam = email.is_spam || false;
+                            const emailId = email._id || '';
+
+                            // 检查是否有附件
+                            const hasAttachment = email.attachment && email.attachment.filename;
+
+                            return `
+                                <tr class="email-item ${isSpam ? 'spam' : 'ham'}">
+                                    <td>
+                                        ${subject}
+                                        ${hasAttachment ? '<i class="bi bi-paperclip ms-2 text-muted"></i>' : ''}
+                                    </td>
+                                    <td>${from}</td>
+                                    <td>${date}</td>
+                                    <td>
+                                        <span class="badge bg-${isSpam ? 'danger' : 'success'}">
+                                            ${isSpam ? '垃圾邮件' : '正常邮件'}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a href="/email_detail/${emailId}" 
+                                           class="btn btn-sm btn-outline-primary">
+                                            查看
+                                        </a>
+                                    </td>
+                                </tr>
+                            `;
+                        }).join('');
+                    } else {
+                        throw new Error(data.error || '加载失败');
+                    }
+                })
+                .catch(error => {
+                    console.error('加载邮件失败:', error);
+                    emailListContainer.innerHTML = `
+                        <div class="alert alert-danger m-3">
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                            加载邮件失败: ${error.message}
+                        </div>
+                    `;
+                })
+                .finally(() => {
+                    loadingIndicator.style.display = 'none';
+                });
+        }
+
+        // 设置自动刷新
+        let refreshInterval;
+        function startAutoRefresh() {
+            // 每60秒刷新一次
+            refreshInterval = setInterval(loadRecentEmails, 60000);
+        }
+
+        // 停止自动刷新
+        function stopAutoRefresh() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        }
+
+        // 手动刷新按钮点击事件
+        document.getElementById('refresh-btn').addEventListener('click', () => {
+            loadRecentEmails();
+        });
+
+        // 页面加载完成后执行
+        document.addEventListener('DOMContentLoaded', () => {
+            loadRecentEmails();
+            startAutoRefresh();
+        });
+
+        // 页面隐藏时停止刷新，显示时恢复
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                stopAutoRefresh();
+            } else {
+                loadRecentEmails();
+                startAutoRefresh();
+            }
+        });
+
+
+
+        // 初始加载
+        document.addEventListener('DOMContentLoaded', initPerformanceChart);
+    </script>
+</body>
+
+</html>

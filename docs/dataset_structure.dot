@@ -1,0 +1,32 @@
+digraph trec06_dataset {
+    rankdir=TB
+    node [shape=folder, style=filled, width=1.6 fillcolor="#E3F2FD", fontname="SimSun"]
+    
+    // 数据集根目录
+    dataset_root [label="DataSet\n(数据集根目录)", shape=folder]
+    
+    // 子数据集
+    trec06c [label="trec06c\n(中文邮件集)", shape=folder]
+    trec06p [label="trec06p\n(英文邮件集)", shape=folder]
+    
+    note [label="与trec06结构相同", shape=note]
+    
+    // 公共结构
+
+    full_index [label="full/index\n(邮件索引文件)", shape=note]
+    data_dir [label="data\n(邮件存储目录)", shape=folder]
+    sample01 [label="data/000/000\n(示例邮件路径)", shape=note]
+
+    // 连接关系
+    dataset_root -> {trec06c trec06p}
+    trec06c -> {full_index data_dir}
+    trec06p -> {note}  // 修正连接
+    data_dir -> {sample01}
+
+    
+    // 样式设置
+    edge [style=invis]
+    {rank=same; trec06c trec06p}
+    {rank=same; full_index data_dir}
+    {rank=same; sample01}
+}

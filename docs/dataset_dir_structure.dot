@@ -1,0 +1,37 @@
+digraph G {
+    rankdir=TB;  // 从上到下的布局
+    node [shape=box, style=filled, fillcolor=lightblue, fontname="Arial" fontsize=24];
+    edge [arrowhead=none, color=blue];
+
+    // 根目录节点
+    dataset [label="DataSet", shape=folder, fillcolor=lightyellow];
+
+    // trec06c目录结构
+    trec06c [label="trec06c", shape=folder];
+    trec06c_data [label="data", shape=folder];
+    trec06c_delay [label="delay", shape=folder];
+    trec06c_full [label="full", shape=folder];
+    trec06c_tar [label="trec06c.tar", shape=note];
+
+    // trec06p目录结构
+    trec06p [label="trec06p", shape=folder];
+    trec06p_data [label="data", shape=folder];
+    trec06p_data_delay [label="data-delay", shape=folder];
+    trec06p_full [label="full", shape=folder];
+    trec06p_full_delay [label="full-delay", shape=folder];
+    trec06p_ham25 [label="ham25", shape=folder];
+    trec06p_ham25_delay [label="ham25-delay", shape=folder];
+    trec06p_tar [label="trec06p.tar", shape=note];
+
+    // 连接关系
+    dataset -> {trec06c, trec06p, trec06c_tar, trec06p_tar};
+
+    trec06c -> {trec06c_data, trec06c_delay, trec06c_full};
+    trec06p -> {trec06p_data, trec06p_data_delay, trec06p_full, 
+               trec06p_full_delay, trec06p_ham25, trec06p_ham25_delay};
+
+    // 样式调整
+    {rank=same; trec06c_data, trec06c_delay, trec06c_full}
+    {rank=same; trec06p_data, trec06p_data_delay, trec06p_full, trec06p_full_delay, trec06p_ham25, trec06p_ham25_delay}
+    {rank=same; trec06c_tar, trec06p_tar}
+}

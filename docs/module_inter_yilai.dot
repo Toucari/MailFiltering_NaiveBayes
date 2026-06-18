@@ -1,0 +1,86 @@
+digraph G {
+    rankdir=LR;  // 从左到右的布局
+    node [shape=box, style=filled, fillcolor=lightblue, fontname="Arial" fontsize=20];
+    edge [color=blue, arrowhead=vee];
+
+    // 定义模块节点
+    load_trec06_dataset [label="load_trec06_dataset.py\n(数据集加载)"];
+    data_process [label="data_process.py\n(数据处理)"];
+    machine_learning [label="machine_learning.py\n(机器学习算法)"];
+    train_model [label="train_model.py\n(模型训练)"];
+    mail_identification [label="mail_identification.py\n(邮件识别)"];
+    mail_client [label="mail_client.py\n(邮件客户端)"];
+    app [label="app.py\n(Flask应用)"];
+
+    // 定义工具/库节点
+    flask [label="Flask", shape=ellipse, fillcolor=lightyellow];
+    pymongo [label="pymongo", shape=ellipse, fillcolor=lightyellow];
+    jieba [label="jieba", shape=ellipse, fillcolor=lightyellow];
+    sklearn [label="scikit-learn", shape=ellipse, fillcolor=lightyellow];
+    nltk [label="nltk", shape=ellipse, fillcolor=lightyellow];
+
+    // 模块间依赖关系
+    data_process -> load_trec06_dataset [label="使用" fontsize=20];
+    train_model -> data_process [label="使用" fontsize=20];
+    train_model -> machine_learning [label="使用" fontsize=20];
+    mail_identification -> train_model [label="使用" fontsize=20];
+    mail_identification -> machine_learning [label="使用" fontsize=20];
+    mail_client -> mail_identification [label="使用" fontsize=20];
+    mail_client -> data_process [label="使用" fontsize=20];
+    app -> mail_client [label="使用" fontsize=20];
+    app -> mail_identification [label="使用" fontsize=20];
+    app -> train_model [label="使用" fontsize=20];
+
+    // 外部库依赖
+    data_process -> {pymongo jieba};
+    machine_learning -> {sklearn nltk};
+    mail_identification -> {jieba};
+    mail_client -> {pymongo};
+    app -> {flask pymongo};
+
+    // 分组和注释
+    subgraph cluster_internal {
+        label="项目模块";
+        color=blue;
+        load_trec06_dataset;
+        data_process;
+        machine_learning;
+        train_model;
+        mail_identification;
+        mail_client;
+        app;
+        fontsize=20;
+    }
+
+    subgraph cluster_external {
+        label="外部依赖";
+        color=red;
+        flask;
+        pymongo;
+        jieba;
+        sklearn;
+        nltk;
+                fontsize=20;
+    }
+
+    // 关键路径高亮
+    edge [color=red, penwidth=2.0];
+    data_process -> train_model;
+    train_model -> mail_identification;
+    mail_identification -> mail_client;
+    mail_client -> app;
+
+    // 图例
+    subgraph cluster_legend {
+        label="图例说明";
+        fontsize=20;
+        fontcolor=blue;
+
+        
+        legend [width=3.2 shape=plaintext,
+            label="蓝色框: 项目模块\l
+黄色椭圆: 外部库\l
+实线箭头: 直接依赖\l
+红色箭头: 关键调用路径\l"];
+    }
+}

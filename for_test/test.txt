@@ -1,0 +1,247 @@
+# 垃圾邮件识别
+import sys
+import jieba
+import os
+import pandas
+import re
+from sklearn.feature_extraction.text import TfidfVectorizer, CountVectorizer  # 改为TF-IDF向量化
+from sklearn.feature_selection import SelectKBest, chi2  # 新增特征选择
+import pickle
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.metrics import accuracy_score, classification_report  # 新增评估指标
+from sklearn.pipeline import make_pipeline  # 新增管道机制
+
+
+
+def dataPreProcessing(initexcel=False): # 数据预处理
+    email_data = [] # 存放所有数据
+    train_data = trainDataCleansing(initexcel) # 训练数据集合
+    test_data = TestataCleansing() # 测试数据集合
+    return [train_data, test_data]
+
+
+def trainDataCleansing(initexcel=True): # 训练数据清洗函数
+    train_data = {'content':[], 'type':[]} # 训练集数据字典
+
+
+
+    if initexcel:
+
+        if os.path.exists('./Data/train.xlsx'):
+            os.remove('./Data/train.xlsx')
+
+        normal_filelist = os.listdir('./DataSet/train/normal') # 获取训练集-正常邮件文件名列表
+        spam_filelist = os.listdir('./DataSet/train/spam') # 获取训练集-垃圾邮件文件名列表
+        # spam_en_filelist = os.listdir('./DataSet/train/spam_en') # 获取训练集-垃圾邮件文件名列表
+
+        for file_name in normal_filelist: # 清洗正常邮件文件
+            print('正在处理文件: '+file_name+'....')
+            with open('./DataSet/train/normal/'+file_name, 'r') as mail_file:
+                mail_str = mail_file.read() # 读取邮件文件内容
+                pattern = re.compile(r'(?!X-UIDL:\s*\S*\s+)[\u4e00-\u9fa5][.\s\S]*') # 邮件内容正则匹配规则
+                find_list = pattern.findall(mail_str) # 获取所有匹配的结果-是一个列表，一般就是列表的第一个
+                if len(find_list)!=0: # 列表非空，即匹配成果
+                    mail_body = find_list[0].replace(" ","") # 获取匹配内容，去除全部空白字符
+            train_data['content'].append(mail_body) # 将邮件内容添加进字典
+            train_data['type'].append(0) # 将邮件所属类别添加进字典
+
+        for file_name in spam_filelist: # 清洗垃圾邮件文件
+            print('正在处理文件: '+file_name+'....')
+            with open('./DataSet/train/spam/'+file_name, 'r') as mail_file:
+                mail_str = mail_file.read()
+                pattern = re.compile(r'(?!X-Mailer:\s*\S*\s+)[\u4e00-\u9fa5][.\s\S]*') # 邮件内容正则匹配规则
+                pattern_replace = re.compile(r'[\x00-\x08\x0B\x0C\x0E-\x1F]') # 邮件内容正则匹配规则
+                find_list = pattern.findall(mail_str)
+                if len(find_list)!=0:
+                    mail_body = find_list[0].replace(" ","")
+                    mail_body = re.sub(pattern_replace, " ", mail_body)
+            train_data['content'].append(mail_body)
+            train_data['type'].append(1) # 同上
+
+        train_dataframe = pandas.DataFrame(train_data) # 转化为pandas的DataFrame数据类型便于后续处理
+        train_dataframe.drop_duplicates(inplace=True) # 去除重复数据
+        train_dataframe.to_excel('./Data/train.xlsx') # 数据写入excel
+
+    train_dataframe = pandas.read_excel('./Data/train.xlsx')
+    train_data = train_dataframe.to_dict('list')
+    train_data.pop('Unnamed: 0')
+    print(len(train_data['content']))
+    print(len(train_data['type']))
+
+    print("******训练邮件数据清洗完成******")
+    return train_data
+
+def TestataCleansing(): # 测试数据清洗函数
+    test_data = {'content':[], 'type':[]} # 测试集数据字典
+    normal_filelist = os.listdir('./DataSet/test/normal') # 获取测试集-正常邮件文件名列表
+    spam_filelist = os.listdir('./DataSet/test/spam') # 获取测试集-垃圾邮件文件名列表
+    spam_en_filelist = os.listdir('./DataSet/test/spam_en')  # 获取训练集-垃圾邮件文件名列表
+
+    if os.path.exists('./Data/test.xlsx'):
+        os.remove('./Data/test.xlsx')
+
+    for file_name in normal_filelist: # 清洗正常邮件文件
+        print('正在处理文件: '+file_name+'....')
+        with open('./DataSet/test/normal/'+file_name, 'r') as mail_file:
+            mail_str = mail_file.read() # 读取邮件文件内容
+            pattern = re.compile(r'(?!X-UIDL:\s*\S*\s+)[\u4e00-\u9fa5][.\s\S]*') # 邮件内容正则匹配规则
+            find_list = pattern.findall(mail_str) # 获取所有匹配的结果-是一个列表，一般就是列表的第一个
+            if len(find_list)!=0: # 列表非空，即匹配成果
+                mail_body = find_list[0].replace(" ","") # 获取匹配内容，去除全部空白字符
+        test_data['content'].append(mail_body) # 将邮件内容添加进字典
+        test_data['type'].append(0) # 将邮件所属类别添加进字典
+
+    for file_name in spam_filelist: # 清洗垃圾邮件文件
+        print('正在处理文件: '+file_name+'....')
+        with open('./DataSet/test/spam/'+file_name, 'r') as mail_file:
+            mail_str = mail_file.read()
+            pattern = re.compile(r'(?!X-Mailer:\s*\S*\s+)[\u4e00-\u9fa5][.\s\S]*') # 邮件内容正则匹配规则
+            pattern_replace = re.compile(r'[\x00-\x08\x0B\x0C\x0E-\x1F]') # 邮件内容正则匹配规则
+            find_list = pattern.findall(mail_str)
+            if len(find_list)!=0:
+                mail_body = find_list[0].replace(" ","")
+                mail_body = re.sub(pattern_replace, " ", mail_body)
+        test_data['content'].append(mail_body)
+        test_data['type'].append(1) # 同上
+
+    test_dataframe = pandas.DataFrame(test_data) # 转化为pandas的DataFrame数据类型便于后续处理
+    test_dataframe.drop_duplicates(inplace=True) # 去除重复数据
+    test_dataframe.to_excel('./Data/test.xlsx') # 数据写入excel
+    test_dataframe = pandas.read_excel('./Data/test.xlsx')
+    # train_data = train_dataframe.to_dict('list')
+    # train_data.pop('Unnamed: 0')
+    print(len(test_data['content']))
+    print(len(test_data['type']))
+
+    print("******测试邮件数据清洗完成******")
+    return test_data
+
+
+def extractFeatureWords(emailContentList): # 提取特征词函数
+    if os.path.exists('./Data/train.data'):
+        os.remove('./Data/train.data')
+    if os.path.exists('./Model/count_vectorizer.pkl'):
+        os.remove('./Model/count_vectorizer.pkl')
+
+    print('正在进行文本处理......')
+    # 首先分词，然后使用空格隔开每一个词，组成新的文本
+    words = [' '.join(jieba.lcut(emailContent)) for emailContent in emailContentList]
+    # 读取停用词
+    stops = [word.strip() for word in open('./stopwords.txt', encoding='utf-8')]
+    # 初始化向量化器
+    cv = CountVectorizer(stop_words=stops)
+    # 生成特征词词表
+    cv.fit(words)
+    print('特征词:\n', cv.get_feature_names_out())
+    # 文本转换为向量
+    result = cv.transform(words)
+    print('数值化:\n', result.toarray())
+    # 存储特征提取器
+    pickle.dump(cv, open('./Model/count_vectorizer.pkl', 'wb'))
+    # 存储数值化文本
+    pickle.dump(result, open('./Data/train.data', 'wb'))
+    print("******文本特征值提取与数值化处理完毕******")
+
+
+
+def naiveBayesTrain(labels): # 朴素贝叶斯模型训练
+    if not os.path.exists('./Data/train.data'):
+        print("没有生成训练数据")
+        sys.exit()
+
+    print('模型开始训练......')
+    # 加载训练数据
+    inputs = pickle.load(open('./Data/train.data', 'rb')).toarray()
+    # 初始化算法模型
+    # alhpa 表示拉普拉斯平滑系数
+    # fit_prior 表示训练先验概率
+    # class_prior 提供的各个类别的先验概率
+    estimator = MultinomialNB(alpha=1.0, fit_prior=True, class_prior=None)
+    # 训练算法模型
+    estimator.fit(inputs, labels)
+    # 算法模型评估
+    y_preds = estimator.predict(inputs)
+    score = accuracy_score(labels, y_preds)
+    print('标签:', y_preds)
+    print('准确率:', score)
+    # 算法模型保存
+    pickle.dump(estimator, open('./Model/bayes.pkl', 'wb'))
+    print('******训练结束******')
+
+def naiveBayesJudge(): # 朴素贝叶斯模型判断
+    inputs = ['您好，这里是‌快递理赔中心‌，系统显示您购买的XX商品在运输中丢失。根据平台政策，我们将对您进行双倍赔偿（约356元）。请您点击以下链接填写收款信息，并输入短信验证码完成身份验证。为保证时效，请在30分钟内完成操作，超时将视为自动放弃赔偿资格。']
+    # 1. 文本数值化
+    words = [' '.join(jieba.lcut(text)) for text in inputs]
+    extractor = pickle.load(open('./Model/count_vectorizer.pkl', 'rb'))
+    inputs = extractor.transform(words).toarray()
+    print(inputs)
+    # 2. 算法模型推理
+    estimator = pickle.load(open('./Model/bayes.pkl', 'rb'))
+    y_preds = estimator.predict(inputs)
+    # 输出预测标签
+    print('标签:', y_preds)
+
+def naiveBayesTest(content): # 朴素贝叶斯模型测试
+    inputs = [content]
+    # 1. 文本数值化
+    words = [' '.join(jieba.lcut(text)) for text in inputs]
+    extractor = pickle.load(open('./Model/count_vectorizer.pkl', 'rb'))
+    inputs = extractor.transform(words).toarray()
+    print(inputs)
+    # 2. 算法模型推理
+    estimator = pickle.load(open('./Model/bayes.pkl', 'rb'))
+    y_preds = estimator.predict(inputs)
+    # 输出预测标签
+    print('标签:', y_preds)
+
+
+def emailCheck(content): # 邮件判定
+    inputs = [content]
+    # 1. 文本数值化
+    words = [' '.join(jieba.lcut(text)) for text in inputs]
+    extractor = pickle.load(open('./Model/count_vectorizer.pkl', 'rb'))
+    inputs = extractor.transform(words).toarray()
+    print(inputs)
+    # 2. 算法模型推理
+    estimator = pickle.load(open('./Model/bayes.pkl', 'rb'))
+    y_preds = estimator.predict(inputs)
+    # 输出预测标签
+    print('标签:', y_preds)
+    return y_preds[0]
+
+
+
+
+def evaluate_model():
+    # 加载测试数据
+    test_data = TestataCleansing()
+    true_labels = test_data['type']
+
+    # 预处理测试内容
+    extractor = pickle.load(open('./Model/count_vectorizer.pkl', 'rb'))
+    words = [' '.join(jieba.lcut(text)) for text in test_data['content']]
+    test_inputs = extractor.transform(words).toarray()
+
+    # 加载模型并预测
+    estimator = pickle.load(open('./Model/bayes.pkl', 'rb'))
+    pred_labels = estimator.predict(test_inputs)
+
+    # 计算指标
+    accuracy = accuracy_score(true_labels, pred_labels)
+    precision = precision_score(true_labels, pred_labels)
+    recall = recall_score(true_labels, pred_labels)
+    f1 = f1_score(true_labels, pred_labels)
+
+    # 输出结果
+    print(f"准确率: {accuracy:.4f}")
+    print(f"精确率: {precision:.4f}")
+    print(f"召回率: {recall:.4f}")
+    print(f"F1值: {f1:.4f}")
+
+    return {
+        'accuracy': accuracy,
+        'precision': precision,
+        'recall': recall,
+        'f1': f1
+    }
+

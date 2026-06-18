@@ -1,0 +1,40 @@
+digraph InterfaceStructure {
+    rankdir=TB
+    node [shape=component style=filled fillcolor="#F0F8FF" fontsize=14 fontname="Microsoft YaHei"]
+    edge [fontname="Microsoft YaHei"]
+
+    subgraph cluster_web {
+        label="Web界面架构";
+        style=filled;
+        fillcolor="#FFF3E0";
+
+        dashboard [width=2 label="控制面板\n(dashboard.html)\l- 数据可视化图表\l- 训练参数配置表单\l- 实时性能监控\l"];
+        login [width=2 label="登录页\n(login.html)\l- IMAP协议认证\l- 会话管理\l- 加密传输\l"];
+        list [width=2 label="邮件列表\n(email_list.html)\l- 分页加载\l- 实时刷新\l- 缓存管理\l"];
+        detail [width=2 label="邮件详情\n(email_detail.html)\l- 原始邮件解析\l- 附件下载\l- 分类修正\l"];
+    }
+
+    subgraph cluster_backend {
+        label="后端服务";
+        style=filled;
+        fillcolor="#E8F5E9";
+
+        flask [width=2 label="Flask路由\l/api/train\l/api/classify\l/api/fetch_emails\l"];
+        mongodb [ label="MongoDB\n邮件存储\n用户数据"];
+        redis [label="Redis\n异步队列\n会话缓存"];
+    }
+
+    // 交互关系
+    login -> dashboard [label="用户认证成功"]
+    dashboard -> list [label="邮件管理入口" dir=both]
+    list -> detail [label="查看详情" dir=both]
+
+    flask -> {dashboard login  detail} [label="模板渲染" style=dashed]
+    {dashboard list detail} -> flask [label="AJAX请求" style=dashed]
+    flask -> {mongodb redis} [label="数据存取" color="#4CAF50"]
+
+    // 异常处理
+    edge [color="#FF5722"]
+    login -> redis [label="会话超时处理    "]
+    detail -> mongodb [label="分类修正提交"]
+}

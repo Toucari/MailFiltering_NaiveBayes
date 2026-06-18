@@ -1,0 +1,64 @@
+digraph mail_filtering_system {
+    graph [charset="UTF-8"]
+    rankdir=LR
+    node [shape=folder, width=2.0, height=0.5, style=filled, fillcolor="#E3F2FD", fontname="Microsoft YaHei", fontsize=32]
+    edge [fontname="Microsoft YaHei"]
+
+    
+    // 项目根目录
+    root [label="MailFiltering\n(项目根目录)", shape=folder]
+    
+    // 核心目录
+    dataset [label="DataSet\n(原始数据集)", shape=folder]
+    processed [label="Data\n(处理数据)", shape=folder]
+    model [label="Model\n(模型文件)", shape=folder]
+    docs [label="docs\n(文档图表)", shape=folder]
+
+    flask [label="模型训练模块", shape=note, width=5]
+
+    subgraph cluster_notes {
+        label="";
+        color="none"     // 设置边框颜色为透明
+        penwidth=0       // 设置边框线宽为0
+        bgcolor="#FFFFFF00" // 设置背景透明
+        node [shape=note, width=5.0, height=0.8]  // 单独设置note尺寸
+
+        mail_cli [label="Flask路由模块", shape=note]
+        code [label="邮件分类识别模块", shape=note]
+        model_file2 [label="count_vectorizer.pkl\n(特征选择器)", shape=note]
+        model_file3 [label="feature_selector.pkl\n(卡方特征选择器)", shape=note]
+        machine_learning [label="机器学习算法模块", shape=note]
+    }
+    
+    // 数据集结构
+
+    trec06c [label="trec06c\n(中文邮件集)", shape=folder]
+    trec06p [label="trec06p\n(英文邮件集)", shape=folder]
+    full_index [label="full/index\n(索引文件)", shape=note]
+    data_dir [label="data\n(邮件存储目录)", shape=folder]
+    sample_path [label="data/001/001\n(示例邮件路径)", shape=note, width=3.2]
+
+    // 生成文件
+    train_data [label="train.xlsx\n(清洗后训练数据)", shape=note]
+    test_data [label="test.xlsx\n(清洗后测试数据)", shape=note]
+    model_file [label="bayes.pkl\n(训练模型)", shape=note]
+
+    diagram [label="*.dot\n(流程图文件)", shape=note]
+    
+    // 连接关系
+    root -> {dataset processed model}
+    root -> {machine_learning mail_cli docs code flask} [weight=5]
+    dataset -> {trec06c trec06p}
+    trec06c -> {full_index data_dir}
+    data_dir -> sample_path
+    processed -> {train_data test_data} [style=dashed]
+    model -> {model_file2 model_file3 model_file} [style=dashed]
+    docs -> diagram [style=dashed]
+    
+    // 样式设置
+    edge [style=invis, weight=20]
+    {rank=same; trec06c trec06p}
+    {rank=same; full_index data_dir}
+    {rank=same; train_data model_file}
+    {rank=same; machine_learning mail_cli code}
+}

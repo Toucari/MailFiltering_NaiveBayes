@@ -1,0 +1,27 @@
+digraph classifier_uml {
+    node [shape=record, fontname="SimSun"];
+
+    // 朴素贝叶斯分类器
+    NaiveBayes [label="{NaiveBayes\n(朴素贝叶斯分类器)|  
+    - alpha: float\l    - class_probs: dict\l    - feature_probs: dict\l|    + fit(X, y)\l    + predict(X)\l}",width=2.3, style=filled, fillcolor="#FFE4B5"];
+
+    // 快速贝叶斯分类器
+    FastNaiveBayes [label="{FastNaiveBayes\n(快速贝叶斯分类器)| 
+    - alpha: float\l    - classes: ndarray\l    - class_log_prior: ndarray\l    - feature_log_prob: ndarray\l|    + fit(X, y)\l    + predict(X)\l}", width=3,style=filled, fillcolor="#98FB98"];
+
+    // 投票分类器
+    VotingClassifier [label="{VotingClassifier\n(投票分类器)| 
+    - estimators: list\l|    + fit(X, y)\l    + predict(X)\l    + predict_proba(X)\l}", width=2.3, style=filled, fillcolor="#B0E0E6"];
+
+    // 继承关系
+    edge [arrowhead=empty];
+    NaiveBayes -> FastNaiveBayes [label="优化实现\n     （矩阵运算优化）       "];
+
+    // 组合关系
+    edge [arrowhead=diamond];
+    VotingClassifier -> NaiveBayes [label="基分类器"];
+    VotingClassifier -> FastNaiveBayes [label="基分类器"];
+
+    // 核心算法说明
+    note [width=4.5 shape=note, label="算法说明：\nN1. 朴素贝叶斯使用拉普拉斯平滑（alpha参数）\lN2. 快速贝叶斯采用对数概率和矩阵运算优化\lN3. 投票分类器集成多个基分类器进行多数表决\l", pos="0,200!"];
+}

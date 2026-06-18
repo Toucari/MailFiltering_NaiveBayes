@@ -1,0 +1,21 @@
+digraph TokenizationFlow {
+    rankdir=TB
+    graph [charset="UTF-8"]
+    node [shape=rectangle style=filled fillcolor="#f0f8ff" fontname="Microsoft YaHei"]
+    edge [fontname="Microsoft YaHei"]
+
+    start [label="原始文本输入" shape=ellipse]
+    end [label="分词结果输出" shape=ellipse]
+
+    step1 [label="URL/邮箱提取\n使用正则表达式识别并替换为占位符"]
+    step2 [label="中文文本处理\njieba精准分词"]
+    step3 [label="英文文本处理\nNLTK分词"]
+    step4 [label="结果整合\n恢复占位符并合并分词结果"]
+
+    start -> step1
+    step1 -> step2 [label="" color="#2E8B57"]
+    step1 -> step3 [label="" color="#4169E1"]
+    step2 -> step4
+    step3 -> step4
+    step4 -> end
+}

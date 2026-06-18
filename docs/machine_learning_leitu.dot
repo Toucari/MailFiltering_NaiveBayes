@@ -1,0 +1,91 @@
+digraph G {
+    rankdir=BT;  // 从上到下的布局
+    node [shape=record, fontname="Arial", fontsize=30];
+    
+    // 定义类节点
+    TfidfNgramVectorizer [
+        label="{TfidfNgramVectorizer\n(tfidf+ngram向量化器)
+        | - max_features: int\l
+        - ngram_range: tuple\l
+        - stop_words: frozenset\l
+        - vocab: dict\l
+        - idf: dict\l
+        - doc_count: int\l
+        |
+        + fit(texts)\l
+        + transform(texts): csr_matrix\l
+        + get_feature_names(): list\l
+        - _generate_ngrams(words): list\l
+        }"
+    ];
+    
+    WordsBagVectorizer [
+        label="{WordsBagVectorizer\n(词袋模型向量化器)
+        | - vocab: dict\l
+        - stop_words: set\l
+        - max_features: int\l
+        |
+        + fit(texts)\l
+        + transform(texts): csr_matrix\l
+        }"
+    ];
+    
+    ChiSquareSelector [
+        label="{ChiSquareSelector\n(卡方检验特征选择器)
+        | - k: int\l
+        - selected_features: ndarray\l
+        |
+        + fit(X, y)\l
+        + transform(X): csr_matrix\l
+        - _chi2(X, y): list\l
+        }"
+    ];
+    
+    VotingClassifier [
+        label="{VotingClassifier\n(投票分类器)
+        | - estimators: list\l
+        |
+        + fit(X, y)\l
+        + predict(X): ndarray\l
+        + predict_proba(X): ndarray\l
+        }"
+    ];
+    
+    FastNaiveBayes [
+        label="{FastNaiveBayes\n(快速贝叶斯分类器)
+        | - alpha: float\l
+        - classes: ndarray\l
+        - class_log_prior: ndarray\l
+        - feature_log_prob: ndarray\l
+        |
+        + fit(X, y)\l
+        + predict(X): ndarray\l
+        }"
+    ];
+    
+    NaiveBayes [
+        label="{NaiveBayes\n(朴素贝叶斯分类器)
+        | - alpha: float\l
+        - class_probs: dict\l
+        - feature_probs: dict\l
+        |
+        + fit(X, y)\l
+        + predict(X): ndarray\l
+        }"
+    ];
+    
+    // 定义类之间的关系
+    // 所有类都继承自object，这里简化不显示
+    
+    // 使用关系
+    edge [arrowhead=vee, style="dashed"];
+    VotingClassifier -> NaiveBayes [label="uses" fontsize=30];
+    VotingClassifier -> FastNaiveBayes [label="uses" fontsize=30];
+    
+    // 注释说明
+
+    
+    // 布局优化
+    {rank=same; TfidfNgramVectorizer; WordsBagVectorizer}
+    {rank=same; FastNaiveBayes; NaiveBayes}
+}

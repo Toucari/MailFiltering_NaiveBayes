@@ -1,0 +1,33 @@
+// ... 保持其他节点定义不变 ...
+
+digraph trec06_parser {
+    rankdir=TB
+    node [shape=rectangle style="rounded,filled" fillcolor="#E3F2FD" 
+          width=1.5 height=0.6 fixedsize=true fontname="SimSun" fontsize=15]
+    
+    // 简化后的核心节点
+    start [label="开始解析" shape=ellipse]
+    read_index [label="读取索引文件"]
+    process_line [label="遍历文件行"]
+    split_fields [label="分割字段\n(标签,路径)"]
+    check_file [label="文件有效性检查\n>10字节?"]
+    detect_encoding [label="编码检测\nutf-8 → gbk"]
+    collect_data [label="收集数据\n(1=垃圾/0=正常)"]
+    
+    // 简化连接关系
+    start -> read_index -> process_line
+    process_line -> split_fields [label="有效行"]
+    split_fields -> check_file
+    check_file -> detect_encoding [label="有效"]
+    detect_encoding -> collect_data
+    collect_data -> process_line [label="循环"]
+    process_line -> end [label="完成"]
+    
+    // 保留关键错误处理
+    node [ shape=octagon]
+    error_line [label="格式错误行"]
+    error_file [label="无效文件"]
+    
+    process_line -> error_line -> process_line
+    check_file -> error_file -> process_line
+}

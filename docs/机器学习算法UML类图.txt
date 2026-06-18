@@ -1,0 +1,23 @@
+digraph G {
+    // 图形属性
+    rankdir=BT;
+    node [shape=record, fontname="Arial"];
+    edge [fontname="Arial"];
+
+    // 类定义
+    TfidfNgramVectorizer [label="{TfidfNgramVectorizer|- vocab: dict\l- idf: dict\l- doc_count: int\l- max_features: int\l- ngram_range: tuple\l- stop_words: frozenset\l- n_workers: int\l- chunk_size: int\l|+ __init__(stop_words, max_features, ngram_range)\l- _generate_ngrams(words)\l+ fit(texts)\l+ transform(texts)\l+ get_feature_names()\l}"];
+
+    WordsBagVectorizer [label="{WordsBagVectorizer|- vocab: dict\l- stop_words: set\l- max_features: int\l|+ __init__(stop_words, max_features)\l+ fit(texts)\l+ transform(texts)\l}"];
+
+    ChiSquareSelector [label="{ChiSquareSelector|- k: int\l- selected_features: array\l|+ __init__(k)\l- _chi2(X, y)\l+ fit(X, y)\l+ transform(X)\l}"];
+
+    VotingClassifier [label="{VotingClassifier|- estimators: list\l|+ __init__(estimators)\l+ fit(X, y)\l+ predict(X)\l+ predict_proba(X)\l}"];
+
+    FastNaiveBayes [label="{FastNaiveBayes|- alpha: float\l- classes: array\l- class_log_prior: array\l- feature_log_prob: array\l|+ __init__(alpha)\l+ fit(X, y)\l+ predict(X)\l+ predict_proba(X)\l}"];
+
+    NaiveBayes [label="{NaiveBayes|- alpha: float\l- class_probs: dict\l- feature_probs: dict\l|+ __init__(alpha)\l+ fit(X, y)\l+ predict(X)\l+ predict_proba(X)\l}"];
+
+    // 关系定义
+    VotingClassifier -> FastNaiveBayes;
+    VotingClassifier -> NaiveBayes;
+}

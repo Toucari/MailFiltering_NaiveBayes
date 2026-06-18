@@ -1,0 +1,41 @@
+digraph G {
+    rankdir=LR
+    newrank=true
+    splines=curved
+    graph [charset="UTF-8" nodesep=0.2 ranksep=0.3 fontsize=18]
+    node [fontsize=24]
+    edge []
+    
+    {rank=same; "原始文本" -> "混合分词器" -> "停用词过滤" [style=invis]}
+    {rank=same; "N元语法生成" -> "特征提取方法" -> "卡方检验" [style=invis]}
+    node [shape=rectangle style=filled fillcolor="#E3F2FD" penwidth=1.5]
+
+    原始文本 -> 混合分词器 [label="URL/邮箱提取\n中文分词\n英文标准化"]
+    混合分词器 -> 停用词过滤 [label="保留实体占位符\n统一标点格式"]
+    "停用词过滤" -> "N元语法生成" [label="1-3 gram组合\n跨语言处理" fontsize=24 ]
+    "N元语法生成" -> "特征提取方法" [label="TF-IDF权重计算\n词袋编码"]
+    特征提取方法 -> 卡方检验 [label="特征筛选配置"]
+    卡方检验 -> "  数值向量  " [label="稀疏矩阵存储    "fontsize=24]
+
+    特征提取方法 [shape=diamond fillcolor="#E9ECEF" label="特征编码方式"]
+    "  数值向量  " -> "  模型训练  " [label="    模型输入   "fontsize=24 ]
+
+    // 新增参数标注
+    "停用词过滤" [label="停用词过滤"]
+    "N元语法生成" [label="N元语法生成"]
+
+    subgraph cluster_pre {
+        label="预处理阶段"
+        fontsize=24
+        rank=same
+        node [width=1.8 margin="0.3,0.1"]
+        混合分词器 -> 停用词过滤 [style=invis]
+    }
+    subgraph cluster_fe {
+        label="特征工程流程"
+        fontsize=24
+        node [width=2.2 height=0.8 margin="0.3,0.1"]
+
+        {rank=same; N元语法生成 特征提取方法 卡方检验}
+    }
+}

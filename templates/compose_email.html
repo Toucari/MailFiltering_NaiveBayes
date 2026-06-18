@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>撰写邮件 - 邮件分类系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        .main-content {
+            position: relative;
+            top: 0;
+            right: 0;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 1000;
+            display: flex;
+            float: right;
+            flex-direction: column;
+        }
+        .compose-container {
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .attachment-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+            padding: 8px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+        }
+        .attachment-item .btn {
+            margin-left: 10px;
+        }
+        .is-invalid {
+            border-color: #dc3545;
+        }
+        .invalid-feedback {
+            color: #dc3545;
+            font-size: 0.875em;
+            margin-top: 0.25rem;
+            display: none;
+        }
+        .spinner-border {
+            width: 1rem;
+            height: 1rem;
+            border-width: 0.15em;
+        }
+        .file-upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 5px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 15px;
+        }
+        .file-upload-area:hover {
+            border-color: #0d6efd;
+            background-color: #f8f9fa;
+        }
+        .file-upload-area.active {
+            border-color: #0d6efd;
+            background-color: #f0f7ff;
+        }
+        #attachmentPreview {
+            min-height: 50px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            {% include 'sidebar.html' %}
+
+            <!-- 主内容区 -->
+            <div class="col-md-10 p-4 main-content">
+                <h2><i class="bi bi-pencil-square me-2"></i>撰写邮件</h2>
+                <hr>
+
+                <div class="compose-container">
+                    <form id="composeForm">
+                        <div class="mb-3">
+                            <label for="to" class="form-label">收件人</label>
+                            <input type="email" class="form-control" id="to" name="to" required multiple>
+                        </div>
+                        <div class="mb-3">
+                            <label for="subject" class="form-label">主题</label>
+                            <input type="text" class="form-control" id="subject" name="subject">
+                        </div>
+                        <div class="mb-3">
+                            <label for="body" class="form-label">正文</label>
+                            <textarea class="form-control" id="body" name="body" rows="10" required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="attachments" class="form-label">附件</label>
+                            <input type="file" class="form-control" id="attachments" name="attachments" multiple>
+                            <div id="attachmentPreview" class="mt-2"></div>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <button type="button" class="btn btn-secondary" id="saveDraftBtn">
+                                <i class="bi bi-save me-1"></i>保存草稿
+                            </button>
+                            <button type="submit" class="btn btn-primary" id="sendBtn">
+                                <i class="bi bi-send me-1"></i>发送邮件
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            const composeForm = document.getElementById('composeForm');
+            const saveDraftBtn = document.getElementById('saveDraftBtn');
+            const sendBtn = document.getElementById('sendBtn');
+            const attachmentsInput = document.getElementById('attachments');
+            const attachmentPreview = document.getElementById('attachmentPreview');
+            
+            let attachments = [];
+            
+            // 检查URL参数，加载草稿
+            const urlParams = new URLSearchParams(window.location.search);
+            const draftId = urlParams.get('draft_id');
+            
+            if (draftId) {
+                fetch(`/api/drafts/${draftId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && data.draft) {
+                            const draft = data.draft;
+                            document.getElementById('to').value = draft.to || '';
+                            document.getElementById('subject').value = draft.subject || '';
+                            document.getElementById('body').value = draft.body || '';
+                            
+                            // 显示已有附件
+                            if (draft.attachments && draft.attachments.length > 0) {
+                                attachmentPreview.innerHTML = '';
+                                draft.attachments.forEach((file, index) => {
+                                    const item = document.createElement('div');
+                                    item.className = 'attachment-item';
+                                    item.innerHTML = `
+                                        <span>${file.filename} (${(file.size / 1024).toFixed(2)} KB)</span>
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-attachment" data-index="${index}">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    `;
+                                    attachmentPreview.appendChild(item);
+                                });
+                                
+                                // 添加删除附件事件
+                                document.querySelectorAll('.remove-attachment').forEach(btn => {
+                                    btn.addEventListener('click', function() {
+                                        const index = parseInt(this.dataset.index);
+                                        attachments.splice(index, 1);
+                                        
+                                        // 更新文件输入
+                                        const dataTransfer = new DataTransfer();
+                                        attachments.forEach(file => dataTransfer.items.add(file));
+                                        attachmentsInput.files = dataTransfer.files;
+                                        
+                                        // 重新渲染预览
+                                        attachmentsInput.dispatchEvent(new Event('change'));
+                                    });
+                                });
+                            }
+                        }
+                    })
+                    .catch(error => {
+                        console.error('加载草稿失败:', error);
+                    });
+            }
+            
+            // 处理附件预览
+            attachmentsInput.addEventListener('change', function(e) {
+                attachmentPreview.innerHTML = '';
+                attachments = Array.from(e.target.files);
+                
+                attachments.forEach((file, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'attachment-item';
+                    item.innerHTML = `
+                        <span>${file.name} (${(file.size / 1024).toFixed(2)} KB)</span>
+                        <button type="button" class="btn btn-sm btn-outline-danger remove-attachment" data-index="${index}">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    `;
+                    attachmentPreview.appendChild(item);
+                });
+                
+                // 添加删除附件事件
+                document.querySelectorAll('.remove-attachment').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const index = parseInt(this.dataset.index);
+                        attachments.splice(index, 1);
+                        
+                        // 更新文件输入
+                        const dataTransfer = new DataTransfer();
+                        attachments.forEach(file => dataTransfer.items.add(file));
+                        attachmentsInput.files = dataTransfer.files;
+                        
+                        // 重新渲染预览
+                        attachmentsInput.dispatchEvent(new Event('change'));
+                    });
+                });
+            });
+            
+            // 保存草稿
+            saveDraftBtn.addEventListener('click', function() {
+                const formData = new FormData(composeForm);
+                
+                fetch('/api/drafts', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('草稿保存成功');
+                    } else {
+                        alert('保存失败: ' + (data.error || '未知错误'));
+                    }
+                })
+                .catch(error => {
+                    alert('请求失败: ' + error);
+                });
+            });
+            
+            // 发送邮件
+            composeForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                // 验证表单
+                const to = document.getElementById('to').value.trim();
+                const body = document.getElementById('body').value.trim();
+                
+                if (!to) {
+                    showAlert('请输入收件人邮箱', 'danger');
+                    return;
+                }
+                
+                if (!body) {
+                    showAlert('请输入邮件正文', 'danger');
+                    return;
+                }
+                
+                // 禁用发送按钮
+                sendBtn.disabled = true;
+                sendBtn.innerHTML = '<i class="bi bi-hourglass me-1"></i>发送中...';
+                
+                // 显示发送状态
+                const statusAlert = showAlert('正在发送邮件，请稍候...', 'info');
+                
+                // 准备表单数据
+                const formData = new FormData(composeForm);
+                
+                // 发送请求
+                fetch('/api/send_email', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 发送成功
+                        statusAlert.className = 'alert alert-success mt-3';
+                        statusAlert.innerHTML = `
+                            <i class="bi bi-check-circle me-1"></i> 
+                            邮件发送成功！
+                        `;
+                        
+                        // 清空表单
+                        composeForm.reset();
+                        attachmentPreview.innerHTML = '';
+                        attachments = [];
+                        
+                        // 5秒后隐藏提示
+                        setTimeout(() => {
+                            statusAlert.style.display = 'none';
+                        }, 5000);
+
+                        // 如果是从草稿发送的，删除草稿
+                        if (draftId) {
+                            fetch(`/api/drafts/${draftId}`, { method: 'DELETE' })
+                                .catch(error => console.error('删除草稿失败:', error));
+                        }
+                    } else {
+                        // 发送失败
+                        statusAlert.className = 'alert alert-danger mt-3';
+                        statusAlert.innerHTML = `
+                            <i class="bi bi-exclamation-triangle me-1"></i> 
+                            发送失败: ${data.error || data.message || '未知错误'}
+                        `;
+                    }
+                })
+                .catch(error => {
+                    statusAlert.className = 'alert alert-danger mt-3';
+                    statusAlert.innerHTML = `
+                        <i class="bi bi-exclamation-triangle me-1"></i> 
+                        发送失败: ${error.message || error}
+                    `;
+                })
+                .finally(() => {
+                    // 恢复发送按钮
+                    sendBtn.disabled = false;
+                    sendBtn.innerHTML = '<i class="bi bi-send me-1"></i>发送邮件';
+                });
+            });
+            
+            // 显示提示消息
+            function showAlert(message, type) {
+                // 移除现有的提示
+                const existingAlert = document.querySelector('.alert');
+                if (existingAlert) {
+                    existingAlert.remove();
+                }
+                
+                const alert = document.createElement('div');
+                alert.className = `alert alert-${type} mt-3`;
+                alert.innerHTML = `
+                    <i class="bi ${type === 'danger' ? 'bi-exclamation-triangle' : 'bi-info-circle'} me-1"></i>
+                    ${message}
+                `;
+                composeForm.parentNode.insertBefore(alert, composeForm.nextSibling);
+                return alert;
+            }
+        });
+    </script>
+</body>
+</html>

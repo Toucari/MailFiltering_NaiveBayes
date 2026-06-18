@@ -1,0 +1,86 @@
+digraph EmailCleaningProcess {
+    // 图形属性设置
+    rankdir=TB;
+    bgcolor="white";
+    fontname="Arial";
+    fontsize=30;
+    
+    // 节点默认属性
+    node [
+        fontname="Arial",
+        fontsize=30,
+        shape=box,
+        style="filled",
+        fillcolor="white",
+        color="black",
+        margin=0.2
+    ];
+    
+    // 边默认属性
+    edge [
+        fontname="Arial",
+        fontsize=24,
+        color="black"
+    ];
+
+    // 开始和结束节点
+    start [shape=circle, label="开始"];
+    end [shape=circle, fillcolor=black,label="结束"];
+
+    // 处理节点
+    extract_body [label="提取邮件正文\n使用MIME分隔符或空行分割"];
+    check_html [shape=diamond, label="是否包含\nHTML内容?"];
+    
+    // HTML处理分支
+    parse_html [label="BeautifulSoup解析HTML"];
+    remove_tags [label="移除不可见元素\nscript/style/head/meta/noscript"];
+    handle_linebreaks [label="处理换行标签\n<br>转换为\\n"];
+    extract_text [label="提取纯文本内容"];
+    
+    // 文本清理节点
+    clean_special_chars [label="清理特殊字符\n仅保留中英文、数字和基本标点"];
+    handle_urls [label="处理URL\n替换为URL_PLACEHOLDER"];
+    handle_numbers [label="处理数字序列\n替换为NUM_PLACEHOLDER"];
+    merge_spaces [label="合并多余空白\n规范化空格和换行"];
+    
+    // 流程连接
+    start -> extract_body;
+    extract_body -> check_html;
+    
+    // HTML处理分支
+    check_html -> parse_html [label="是"];
+    parse_html -> remove_tags;
+    remove_tags -> handle_linebreaks;
+    handle_linebreaks -> extract_text;
+    check_html -> extract_text [label="否\n\n"];
+    
+    // 文本清理流程
+    extract_text -> clean_special_chars;
+    clean_special_chars -> handle_urls;
+    handle_urls -> handle_numbers;
+    handle_numbers -> merge_spaces;
+    merge_spaces -> end;
+    
+    // 布局优化
+    {rank=same; parse_html extract_text}
+    
+    // 添加子图分组
+    subgraph cluster_html {
+        label="HTML处理阶段";
+        style=dashed;
+        color=gray;
+        parse_html;
+        remove_tags;
+        handle_linebreaks;
+    }
+    
+    subgraph cluster_text {
+        label="文本清理阶段";
+        style=dashed;
+        color=gray;
+        clean_special_chars;
+        handle_urls;
+        handle_numbers;
+        merge_spaces;
+    }
+}

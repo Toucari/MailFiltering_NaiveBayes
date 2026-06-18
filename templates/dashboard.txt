@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>智能邮件分类系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .spam-card {
+            border-left: 5px solid #dc3545;
+            background-color: #fff5f5;
+        }
+
+        .normal-card {
+            border-left: 5px solid #28a745;
+            background-color: #f5fff7;
+        }
+
+        .email-card {
+            transition: transform 0.2s;
+            cursor: pointer;
+        }
+
+        .email-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .collapsed-body {
+            display: none;
+        }
+
+        .show-more-btn {
+            margin-top: 20px;
+        }
+
+        #votingConfig {
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+
+        .base-classifier {
+            background-color: white;
+            border-radius: 3px;
+        }
+
+        #alphaGroup input {
+            max-width: 120px;
+        }
+
+        .classifier-type {
+            font-size: 0.9em;
+        }
+
+        /* 分页按钮禁用 */
+        .page-item.disabled .page-link {
+            pointer-events: none;
+            opacity: 0.6;
+            background-color: #f8f9fa;
+        }
+
+        /* 分页状态提示 */
+        #paginationStatus {
+            color: #666;
+            font-size: 0.9em;
+            margin-left: 15px;
+        }
+
+        /* 分页按钮悬停效果 */
+        .page-link:hover {
+            background-color: #e9ecef;
+            transition: background-color 0.2s;
+        }
+
+        /* 当前页码强调 */
+        #currentPage {
+            min-width: 120px;
+            text-align: center;
+            font-weight: bold;
+            color: #0d6efd;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container py-4">
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>智能邮件分类系统</h1>
+            <div>
+                <button class="btn btn-outline-success" onclick="toggleView('train')">训练模型</button>
+                <button class="btn btn-outline-primary me-2" onclick="toggleView('emails')">查看邮件</button>
+                <button class="btn btn-outline-success" onclick="toggleView('compose')">写邮件</button>
+            </div>
+        </div>
+
+        <!-- 协议选择 -->
+        <div class="mb-4" id="emailView">
+            <select class="form-select" id="protocolSelect" onchange="loadEmails()">
+                <option value="imap" selected>IMAP</option> <!-- 增加selected属性 -->
+                <option value="pop3">POP3</option>
+            </select>
+            <!-- 刷新按钮 -->
+            <div class="btn-group mb-3">
+                <button class="btn btn-secondary" onclick="setCategory('all')">全部邮件</button>
+                <button class="btn btn-success" onclick="setCategory('normal')">正常邮件</button>
+                <button class="btn btn-danger" onclick="setCategory('spam')">垃圾邮件</button>
+                <button class="btn btn-primary" onclick="refreshEmails()">
+                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                </button>
+            </div>
+
+            <!-- 邮件列表 -->
+            <div id="emailList" class="row g-3 mt-3"></div>
+
+            <!-- 分页控件 -->
+            <div class="d-flex justify-content-center mt-4">
+                <nav>
+                    <ul class="pagination">
+                        <li class="page-item" id="prevPage">
+                            <a class="page-link" href="javascript:void(0)">上一页</a>
+                        </li>
+                        <li class="page-item disabled">
+                            <span class="page-link" id="currentPage">第1页</span>
+                        </li>
+                        <li class="page-item" id="nextPage">
+                            <a class="page-link" href="javascript:void(0)">下一页</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+
+        <!-- 发送邮件表单 -->
+        <div id="composeView" style="display: none;">
+            <div class="card p-3">
+                <div class="mb-3">
+                    <input type="email" class="form-control" id="toInput" placeholder="收件人">
+                </div>
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="subjectInput" placeholder="主题">
+                </div>
+                <div class="mb-3">
+                    <textarea class="form-control" id="contentInput" rows="4" placeholder="邮件内容"></textarea>
+                </div>
+                <button class="btn btn-primary" onclick="sendEmail()">发送邮件</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="trainview" style="display: none;">
+        <!-- 控制面板 -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">模型训练配置</h5>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">特征提取方式</label>
+                        <select id="featureMethod" class="form-select" onchange="toggleNgramInput()">
+                            <option value="tfidf">TF-IDF+ngram</option>
+                            <option value="bow">词袋模型</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">卡方检验特征数(k)</label>
+                        <input type="number" id="chi2_k" class="form-control" value="500" min="1" max="10000"
+                            title="必须≤最大特征数，建议值500-5000">
+                        <small class="text-muted">最大允许值（建议500-5000，小于最大特征数）: <span
+                                id="maxFeaturesHint">10000</span></small>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="generateExcel" checked>
+                            <label class="form-check-label" for="generateExcel">
+                                重新生成训练数据Excel文件
+                            </label>
+                        </div>
+                    </div>
+                    <!-- ngram范围输入 -->
+                    <div class="col-md-4" id="ngramRangeGroup" style="display: none;">
+                        <label class="form-label">N-gram范围（范围越大训练时间越长）</label>
+                        <div class="input-group">
+                            <input type="number" id="ngramMin" class="form-control" value="1" min="1" max="3"
+                                placeholder="最小">
+                            <span class="input-group-text">-</span>
+                            <input type="number" id="ngramMax" class="form-control" value="2" min="1" max="3"
+                                placeholder="最大">
+                        </div>
+                    </div>
+                    <!-- 在原有ngram范围控件下方添加 -->
+                    <div class="col-md-4" id="maxFeaturesGroup" style="display: none;">
+                        <label class="form-label">最大特征数</label>
+                        <input type="number" id="maxFeatures" class="form-control" value="1000" min="100" max="10000"
+                            title="建议范围100-5000，数值越大特征越丰富但训练时间越长">
+                    </div>
+                    <!-- 分类器选择区 -->
+                    <div class="col-md-4">
+                        <label class="form-label">分类器类型</label>
+                        <select id="classifierType" class="form-select" onchange="toggleClassifierParams()">
+                            <option value="nb">标准朴素贝叶斯</option>
+                            <option value="fast_nb">快速贝叶斯</option>
+                            <option value="voting">投票集成分类器</option>
+                        </select>
+                    </div>
+                    <!-- 通用参数 -->
+                    <div class="col-md-4" id="alphaGroup">
+                        <label class="form-label">平滑系数 (α)</label>
+                        <input type="number" id="alpha" class="form-control" value="1.0" min="0.1" max="10" step="0.1">
+                    </div>
+                    <!-- 投票分类器配置区 -->
+                    <div class="col-md-8" id="votingConfig" style="display:none;">
+                        <div class="border p-2 mb-2">
+                            <div class="d-flex justify-content-between mb-2">
+                                <h6>基分类器列表</h6>
+                                <button class="btn btn-sm btn-success" onclick="addBaseClassifier()">
+                                    <i class="bi bi-plus"></i> 添加分类器
+                                </button>
+                            </div>
+                            <div id="baseClassifiers">
+                                <!-- 动态生成的分类器配置 -->
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button class="btn btn-primary w-100" onclick="startTraining()">开始训练</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- 基分类器配置模板（隐藏） -->
+        <template id="classifierTemplate">
+            <div class="base-classifier mb-2 p-2 border">
+                <div class="row g-2">
+                    <div class="col-5">
+                        <select class="form-select classifier-type">
+                            <option value="nb">朴素贝叶斯</option>
+                            <option value="fast_nb">快速贝叶斯</option>
+                        </select>
+                    </div>
+                    <div class="col-5">
+                        <input type="number" class="form-control alpha" value="1.0" min="0.1" step="0.1"
+                            placeholder="平滑系数">
+                    </div>
+                    <div class="col-2">
+                        <button class="btn btn-danger btn-sm" onclick="removeClassifier(this)">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </template>
+        <!-- 日志显示区域 -->
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">训练日志</h5>
+                <pre id="trainingLogs" class="bg-dark text-white p-3 rounded"
+                    style="height: 300px; overflow-y: auto;"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+    <script>
+
+        // 修改分页状态对象
+        let paginationState = {
+            currentPage: 1, // 当前页码
+            totalPages: 10000,  // 总页数
+            protocol: 'imap', // 协议状态
+            category: 'all',  // 分类状态
+            isLoading: false  // 是否正在加载
+        };
+
+        function updatePagination() {
+            const pageElement = document.getElementById('currentPage');
+            const prevButton = document.getElementById('prevPage');
+            const nextButton = document.getElementById('nextPage');
+
+            // 使用状态对象中的值
+            pageElement.innerHTML = `第 ${paginationState.currentPage} 页/共 ${paginationState.totalPages} 页`;
+
+            // 按钮状态控制
+            prevButton.classList.toggle('disabled', paginationState.currentPage <= 1);
+            nextButton.classList.toggle('disabled', paginationState.currentPage >= paginationState.totalPages);
+        }
+
+        // 加载邮件函数
+        function loadEmails(page = 1) {
+            // 在渲染时更新分类计数
+            if (paginationState.isLoading) return;
+
+            paginationState.isLoading = true;
+            showLoadingIndicator();
+
+            // 携带协议状态
+            const protocol = document.getElementById('protocolSelect').value;
+
+
+            fetch(`/emails?protocol=${paginationState.protocol}&page=${page}&category=${paginationState.category}`)
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.status !== 'success') throw new Error('Invalid response');
+
+                    // 更新分页状态
+                    paginationState = {
+                        ...paginationState,
+                        currentPage: data.current_page,
+                        totalPages: data.total_pages,
+                        isLoading: false
+                    }
+
+                    renderEmails(data.emails);
+                    updatePagination();
+                    updateEmailCounter(data.total_emails);
+                })
+                .catch(error => {
+                    console.error('加载失败:', error);
+                    showErrorMessage('邮件加载失败，请重试');
+                })
+                .finally(() => {
+                    paginationState.isLoading = false;
+                    hideLoadingIndicator();
+                });
+        }
+
+        // 切换视图
+        function toggleView(view) {
+            document.getElementById('emailView').style.display = view === 'emails' ? 'block' : 'none';
+            document.getElementById('composeView').style.display = view === 'compose' ? 'block' : 'none';
+            document.getElementById('trainview').style.display = view === 'train' ? 'block' : 'none';
+        }
+
+        // 展开/收起邮件内容
+        function toggleEmailBody(emailId) {
+            const body = document.getElementById(`body-${emailId}`);
+            body.style.display = body.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // 渲染邮件列表
+        function renderEmails(emails) {
+            const container = document.getElementById('emailList');
+            if (emails.length === 0) {
+                container.innerHTML = `<div class="col-12 text-center py-5 text-muted">暂无邮件数据</div>`;
+                return;
+            }
+            container.innerHTML = emails.map((email, index) => `
+                <div class="col-12">
+                    <div class="card email-card ${email.category === 'spam' ? 'spam-card' : 'normal-card'}"
+                         onclick="toggleEmailBody('${index}')">
+                        <div class="card-body">
+                            <h5 class="card-title">${email.subject || '无主题'}</h5>
+                            <h6 class="card-subtitle mb-2 text-muted">
+                                ${email.from} · ${moment(email.date).format('YYYY-MM-DD HH:mm')}
+                            </h6>
+                            <span class="badge ${email.category === 'spam' ? 'bg-danger' : 'bg-success'}">
+                                ${email.category === 'spam' ? '垃圾邮件' : '正常邮件'}
+                            </span>
+                            <div id="body-${index}" class="collapsed-body mt-2" style="display:none;">
+                                <hr>
+                                <p class="card-text">${email.body}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+
+        // 训练相关逻辑
+        function startTraining() {
+            document.getElementById('trainingLogs').innerHTML =
+                '<div class="spinner-border text-primary" role="status"></div> 训练启动中...';
+            const minVal = parseInt(document.getElementById('ngramMin').value) || 1;
+            const maxVal = parseInt(document.getElementById('ngramMax').value) || 2;
+            const generateExcel = document.getElementById('generateExcel').checked;
+            const featureMethod = document.getElementById('featureMethod').value;
+
+            let params = {
+                feature_method: featureMethod,
+                classifier: document.getElementById('classifierType').value,
+                initexcel: generateExcel
+            };
+
+
+            params.feature_k = document.getElementById('chi2_k').value;
+            // 参数验证
+            if (params.classifier_type === 'voting' && params.estimators.length < 2) {
+                alert('投票分类器需要至少2个基分类器！');
+                return;
+            }
+
+            if (featureMethod === 'tfidf') {
+                params.max_features = parseInt(document.getElementById('maxFeatures').value) || 1000;
+                if (minVal < 1 || maxVal < minVal) {
+                    alert('请输入有效的N-gram范围（1 ≤ 最小 ≤ 最大 ≤ 3）');
+                    return;
+                }
+                params.ngram_range = [minVal, maxVal];
+            }
+            // 开始训练
+            fetch('/train', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(params)
+            }).then(response => response.json())
+                .then(data => {
+                    // if (data.status === 'error') {
+                    //     alert('训练失败: ' + data.message);
+                    // }
+                })
+                .catch(error => console.error('请求错误:', error));
+
+            // 启动日志轮询
+            const logInterval = setInterval(() => {
+                fetch('/get_logs')
+                    .then(response => response.text())
+                    .then(logs => {
+                        const logElement = document.getElementById('trainingLogs');
+                        // 过滤空行并保留非空内容
+                        const filtered = logs.split('\n')
+                            .filter(line => line.trim().length > 0)  // 移除空白行
+                            .join('\n');
+
+                        // 仅在有新日志时更新
+                        if (filtered) {
+                            // 保留最后200行防止内存溢出
+                            const currentLogs = logElement.textContent.split('\n');
+                            const combined = currentLogs.concat(filtered.split('\n'));
+                            const trimmed = combined.slice(-200);
+                            logElement.textContent = trimmed.join('\n');
+                        }
+                    })
+            }, 1000);
+        }
+
+        // 分类器参数控制逻辑
+        function toggleClassifierParams() {
+            const type = document.getElementById('classifierType').value;
+            document.getElementById('alphaGroup').style.display =
+                (type === 'nb' || type === 'fast_nb') ? 'block' : 'none';
+            document.getElementById('votingConfig').style.display =
+                type === 'voting' ? 'block' : 'none';
+
+            // 投票分类器初始化时至少添加2个基分类器
+            if (type === 'voting' && document.getElementById('baseClassifiers').children.length === 0) {
+                addBaseClassifier();
+                addBaseClassifier();
+            }
+        }
+
+        function updateMaxFeaturesHint(maxVal) {
+            document.getElementById('chi2_k').max = maxVal;
+            document.getElementById('maxFeaturesHint').textContent = maxVal;
+        }
+        // 在特征参数变化时触发
+        document.getElementById('maxFeatures').addEventListener('change', function () {
+            updateMaxFeaturesHint(this.value);
+        });
+
+        // 基分类器
+        function addBaseClassifier() {
+            const template = document.getElementById('classifierTemplate');
+            const clone = template.content.cloneNode(true);
+            document.getElementById('baseClassifiers').appendChild(clone);
+
+            // 限制最大数量为5
+            if (document.getElementById('baseClassifiers').children.length >= 5) {
+                document.querySelector('#votingConfig button').disabled = true;
+            }
+        }
+
+        // 删除分类器
+        function removeClassifier(btn) {
+            btn.closest('.base-classifier').remove();
+            document.querySelector('#votingConfig button').disabled = false;
+        }
+
+        function toggleNgramInput() {
+            const featureMethod = document.getElementById('featureMethod').value;
+            const ngramGroup = document.getElementById('ngramRangeGroup');
+            const maxFeaturesGroup = document.getElementById('maxFeaturesGroup');
+
+            ngramGroup.style.display = featureMethod === 'tfidf' ? 'block' : 'none';
+            maxFeaturesGroup.style.display = featureMethod === 'tfidf' ? 'block' : 'none';
+
+
+            // 输入验证
+            const minInput = document.getElementById('ngramMin');
+            const maxInput = document.getElementById('ngramMax');
+            minInput.addEventListener('change', validateNgram);
+            maxInput.addEventListener('change', validateNgram);
+        }
+
+        // 输入验证函数
+        function validateNgram() {
+            const minVal = parseInt(document.getElementById('ngramMin').value) || 1;
+            const maxVal = parseInt(document.getElementById('ngramMax').value) || 2;
+
+            if (minVal > maxVal) {
+                alert('最小值不能超过最大值');
+                document.getElementById('ngramMin').value = Math.min(minVal, maxVal);
+                document.getElementById('ngramMax').value = Math.max(minVal, maxVal);
+            }
+        }
+
+        function updateEmailCounter(total) {
+            document.getElementById('emailCounter').innerText =
+                `共 ${total} 封邮件，当前显示 ${paginationState.currentPage * 10 - 9} - ${Math.min(paginationState.currentPage * 10, total)} 封`;
+        }
+
+
+        // 新增UI状态指示
+        function showLoadingIndicator() {
+            document.getElementById('emailList').innerHTML = `
+                <div class="col-12 text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="text-muted mt-2">正在加载邮件...</p>
+                </div>
+            `;
+        }
+
+        // 发送邮件（保持不变）
+        function sendEmail() {
+            const data = {
+                to: document.getElementById('toInput').value,
+                subject: document.getElementById('subjectInput').value,
+                content: document.getElementById('contentInput').value
+            }
+
+            fetch('/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            }).then(() => {
+                alert('邮件发送成功！');
+                document.getElementById('toInput').value = '';
+                document.getElementById('subjectInput').value = '';
+                document.getElementById('contentInput').value = '';
+            });
+        }
+
+        // 分类处理
+        function setCategory(category) {
+            paginationState.category = category;
+            loadEmails(1);
+        }
+
+        // 刷新处理
+        function refreshEmails() {
+            paginationState = {
+                currentPage: 1,
+                totalPages: 1,
+                protocol: document.getElementById('protocolSelect').value,
+                category: 'all',
+                isLoading: false
+            }
+            fetch(`/emails?refresh=true&protocol=${paginationState.protocol}`)
+                .then(() => loadEmails(1))
+        }
+
+
+
+        // 分页按钮事件监听
+        document.getElementById('prevPage').addEventListener('click', () => {
+            if (paginationState.currentPage > 1) loadEmails(paginationState.currentPage - 1);
+        });
+
+        document.getElementById('nextPage').addEventListener('click', () => {
+            if (paginationState.currentPage < paginationState.totalPages) loadEmails(paginationState.currentPage + 1);
+        });
+
+        // 协议切换时重置分页
+        document.getElementById('protocolSelect').addEventListener('change', () => {
+            paginationState = {
+                currentPage: 1,
+                totalPages: 1,  // 初始值设为1等待数据加载
+                protocol: this.value,
+                category: 'all',
+                isLoading: false
+            }
+            loadEmails(1);
+        });
+
+        // 初始加载
+        loadEmails(1);
+        // setInterval(() => loadEmails(currentPage), 60000); // 每分钟刷新时重置
+        document.addEventListener('DOMContentLoaded', toggleNgramInput);
+    </script>
+</body>
+
+</html>

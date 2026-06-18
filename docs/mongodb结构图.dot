@@ -1,0 +1,18 @@
+digraph MongoDB {
+    rankdir=LR;
+    node [shape=record];
+    
+    // 集合
+    users [label="{users|+ email: string\l+ password: string (hashed)\l+ created_at: datetime\l}"];
+    
+    mails [label="{mails|+ user: string\l+ message_id: string\l+ subject: string\l+ from: string\l+ to: string\l+ date: datetime\l+ body: string\l+ body_is_html: boolean\l+ summary: string\l+ is_spam: boolean\l+ attachments: array\l  - filename: string\l  - content: binary\l  - content_type: string\l  - size: number\l+ raw: string\l}"];
+    
+    drafts [label="{drafts|+ user: string\l+ message_id: string\l+ to: string\l+ subject: string\l+ body: string\l+ created_at: datetime\l+ updated_at: datetime\l+ attachments: array\l  - filename: string\l  - content: binary\l  - content_type: string\l  - size: number\l}"];
+    
+    // 关系
+
+   users  -> mails [dir=none label="1:n"];
+   users -> drafts [dir=none label="1:n"];
+    
+
+}

@@ -1,0 +1,53 @@
+digraph MailCleaningFlow {
+    rankdir=TB;
+    node [shape=rectangle fontsize=18 style=filled fillcolor="#F0F8FF" fontname="Microsoft YaHei"];
+    
+    start [label="原始邮件内容" shape=ellipse];
+    end [label="清洗后内容" shape=ellipse];
+    
+    subgraph cluster_main {
+        label="核心处理流程";
+        fontsize=18;
+        rank=same;
+        
+        a [label="正文提取\n(MIME类型分割/分隔符检测)"];
+        b [label="HTML标签过滤\n(BeautifulSoup解析)"];
+        c [label="特殊字符清理\n(正则表达式替换)"];
+        d [label="占位符替换\n(URL/数字替换)"];
+    }
+
+    subgraph cluster_exception {
+        label="异常处理流程";
+        fontcolor="#FF0000";
+        fontsize=18;
+        rank=same;
+        
+        e [label="空内容过滤" fillcolor="#FFE4E1"];
+        f [label="HTML解析失败\n保留原始内容" fillcolor="#FFE4E1"];
+        g [label="保存异常\n回滚临时文件" fillcolor="#FFE4E1"];
+    }
+
+    {rank=same; a e}
+    {rank=same; b f}
+    {rank=same; c}
+    {rank=same; d}
+
+    start -> a;
+    
+    a -> b [label="成功提取" fontsize=18];
+    a -> e [label="内容为空" fontsize=18];
+    
+    b -> c [label="解析成功" fontsize=18];
+    b -> f [label="解析异常" fontsize=18];
+    
+    c -> d;
+    d -> end;
+    
+    e -> end [style=dotted];
+    f -> end [style=dotted];
+    g -> end [style=dotted];
+
+    edge [style=invis];
+    a -> e;
+    b -> f;
+}
